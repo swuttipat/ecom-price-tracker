@@ -1,12 +1,12 @@
 ﻿metric,value,note
-raw_rows_read,75918,before de-duplication
+raw_rows_read,77176,before de-duplication
 duplicate_rows_dropped,0,same SKU twice on the same date
-rows_in_master,75918,
-unique_skus,4074,across all dates
-collection_dates,63,"2026-12-04, 2026-12-05, 2026-12-06, 2026-12-07, 2026-12-10"
-latest_date,2026-12-10,
+rows_in_master,77176,
+unique_skus,4103,across all dates
+collection_dates,64,"2026-12-05, 2026-12-06, 2026-12-07, 2026-12-10, 2026-12-11"
+latest_date,2026-12-11,
 days_since_collection,0,0 means collected today
-skus_in_latest,1257,
+skus_in_latest,1258,
 sponsored_in_latest,0,"ad placements, excluded from share-of-shelf"
 platforms_in_latest,lazada,
 missing_product_name,0,0.0% of the latest snapshot
@@ -18,6 +18,6 @@ missing_brand_name,0,0.0% of the latest snapshot
 missing_category,0,0.0% of the latest snapshot
 missing_subcategory,0,0.0% of the latest snapshot
 missing_review_count,0,0.0% of the latest snapshot
-no_units_sold_shown,516,41.1% of listings - no sold badge on the listing - Lazada hides it below a threshold
-no_rating_shown,453,36.0% of listings - no rating yet - listing has no reviews
+no_units_sold_shown,496,39.4% of listings - no sold badge on the listing - Lazada hides it below a threshold
+no_rating_shown,440,35.0% of listings - no rating yet - listing has no reviews
 unparsed_sold_strings,0,platform showed a sold count the parser could not read
