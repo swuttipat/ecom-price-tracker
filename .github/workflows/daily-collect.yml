@@ -54,6 +54,7 @@ jobs:
         run: python -m playwright install --with-deps chromium
 
       - name: Collect Lazada listings
+        id: collect
         run: |
           # --no-payload because data/raw/_payloads is gitignored: saving 36 gzipped blobs
           # the runner then throws away is pure cost.
@@ -81,7 +82,19 @@ jobs:
               echo "  scripts\\run-headed.bat does NOT help here. It fixes this laptop's own access"
               echo "  by building a trusted browser profile locally. The runner is a fresh container"
               echo "  on a different address and inherits none of that."
-              exit 2
+              # A one-off wall is expected (about half of days since September) and needs no
+              # action, so it ends the run as a skipped day, not a failure, and sends no
+              # alert mail. Fail loudly only once the newest snapshot is 3+ days old, the
+              # "three days running" pattern above.
+              echo "walled=true" >> "$GITHUB_OUTPUT"
+              newest=$(ls data/raw/*-lazada.csv | sort | tail -1 | xargs basename | cut -c1-10)
+              age=$(( ( $(date +%s) - $(date -d "$newest" +%s) ) / 86400 ))
+              if [ "$age" -ge 3 ]; then
+                echo "::error::Walled again. Newest snapshot is ${newest}, ${age} days old. Time to cut 'pages' or raise the delays."
+                exit 2
+              fi
+              echo "::warning::Walled today. Newest snapshot is ${newest} (${age} day(s) old). Skipping; tomorrow's run starts clean."
+              exit 0
             fi
             echo "::warning::Attempt ${attempt} failed with exit ${status}. Retrying in $((attempt * 60))s."
             sleep $((attempt * 60))
@@ -92,9 +105,11 @@ jobs:
           fi
 
       - name: Rebuild the processed tables and dashboard data
+        if: steps.collect.outputs.walled != 'true'
         run: python scripts/pipeline.py
 
       - name: Sync the dashboard into docs/ for GitHub Pages
+        if: steps.collect.outputs.walled != 'true'
         # docs/index.html is a copy of dashboard/index.html, not a second implementation.
         # GitHub Pages (Deploy from branch, /docs) publishes docs/ as an ISOLATED site
         # root: it never sees anything outside that folder. dashboard/index.html's
@@ -109,6 +124,7 @@ jobs:
           cp data/processed/app_data.js docs/data/processed/app_data.js
 
       - name: Commit the new snapshot
+        if: steps.collect.outputs.walled != 'true'
         run: |
           git config user.name  "ecom-tracker-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
