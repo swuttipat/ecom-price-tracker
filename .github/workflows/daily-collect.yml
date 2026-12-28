@@ -3,6 +3,12 @@
 # GitHub-hosted runner reaches Lazada and gets the Thai storefront, which is what makes
 # this possible at all.
 #
+# Two runs are scheduled each day and at most one of them sweeps Lazada. About half of all
+# runs are walled on their very first request, so sweep size and pacing do not change the
+# odds (measured 2026-12-28, "Walls on the runner" in MEMORY.md). What saves the day is a
+# second try hours later, from a different machine. The check job turns that second run
+# into a no-op once the day's snapshot is in.
+#
 # NOTE ON THE 60-DAY TIMER: GitHub disables scheduled workflows after 60 days of repository
 # inactivity, and pushes made with GITHUB_TOKEN do not reset that timer. A warning email
 # comes first; one manual "Run workflow" click re-arms it.
@@ -13,8 +19,12 @@ name: Daily Lazada collection
 
 on:
   schedule:
-    # 01:00 UTC = 08:00 Asia/Bangkok
+    # 01:00 UTC = 08:00 Asia/Bangkok. GitHub starts it 5 to 10 hours late on most days, so
+    # it really runs in the afternoon.
     - cron: '0 1 * * *'
+    # Second try. 05:37 UTC = 12:37 Asia/Bangkok, which with the same delay means the
+    # evening and so still counts for the same Bangkok date.
+    - cron: '37 5 * * *'
   workflow_dispatch:
 
 # Never let two runs race for the same day's raw file. Not cancel-in-progress: a run that
@@ -27,7 +37,40 @@ permissions:
   contents: write
 
 jobs:
+  check:
+    # One sweep a day is plenty. Whichever run comes second finds the day's snapshot already
+    # committed and stops here, without sending Lazada a single request. It also keeps
+    # data/raw append-only: on 2026-12-16 two runs landed on one date and the second
+    # overwrote the first.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Same reason as in the collect job: the file name is the Bangkok date.
+      TZ: Asia/Bangkok
+    outputs:
+      have_today: ${{ steps.today.outputs.have_today }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The branch tip, not the commit that triggered this run. A run that queued behind
+          # another is pinned to a commit older than the snapshot that one just pushed.
+          ref: ${{ github.ref_name }}
+
+      - name: Is today's snapshot already in?
+        id: today
+        run: |
+          file="data/raw/$(date +%F)-lazada.csv"
+          if [ -f "$file" ]; then
+            echo "have_today=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::${file} is already in, so there is nothing to collect."
+          else
+            echo "have_today=false" >> "$GITHUB_OUTPUT"
+            echo "${file} is not in yet, collecting."
+          fi
+
   collect:
+    needs: check
+    if: needs.check.outputs.have_today != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -37,6 +80,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Branch tip, for the same reason as in the check job.
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v5
         with:
@@ -71,21 +117,21 @@ jobs:
               echo ""
               echo "  The wall is raised against the client, not the URL, so a retry only deepens it."
               echo ""
-              echo "  Do NOT re-run this job today. Each GitHub run gets a different address from"
-              echo "  Azure's pool, so tomorrow's scheduled run starts clean, with roughly even"
-              echo "  odds of getting through. That is the real advantage over collecting from a fixed home IP,"
-              echo "  which accumulates reputation damage run after run."
+              echo "  Do NOT re-run this job by hand. About half of runs meet the wall, and each run"
+              echo "  gets a different address from Azure's pool, so the next scheduled run is a fresh"
+              echo "  try: later today if this was the day's first run, otherwise tomorrow. That is"
+              echo "  the real advantage over collecting from a fixed home IP, which accumulates"
+              echo "  reputation damage run after run."
               echo ""
-              echo "  Cutting 'pages' or raising the delays does NOT help here: every runner wall"
-              echo "  measured to 2026-12-28 hit the first request. See MEMORY.md."
+              echo "  Cutting 'pages' or raising the delays does not help the runner. The wall is up"
+              echo "  on the first request, before either setting matters. See MEMORY.md."
               echo ""
               echo "  scripts\\run-headed.bat does NOT help here. It fixes this laptop's own access"
               echo "  by building a trusted browser profile locally. The runner is a fresh container"
               echo "  on a different address and inherits none of that."
-              # A one-off wall is expected (about half of days since September) and needs no
-              # action, so it ends the run as a skipped day, not a failure, and sends no
-              # alert mail. Fail loudly only once the newest snapshot is 3+ days old, the
-              # point where the staleness needs a person to know about it.
+              # A one-off wall is expected (about half of runs since September) and needs no
+              # action, so it ends the run as a skip, not a failure, and sends no alert mail.
+              # Fail loudly only once the newest snapshot is 3+ days old.
               echo "walled=true" >> "$GITHUB_OUTPUT"
               newest=$(ls data/raw/*-lazada.csv | sort | tail -1 | xargs basename | cut -c1-10)
               age=$(( ( $(date +%s) - $(date -d "$newest" +%s) ) / 86400 ))
@@ -93,7 +139,7 @@ jobs:
                 echo "::error::Walled again. Newest snapshot is ${newest}, ${age} days old. Fewer pages or longer delays will not fix this, see MEMORY.md."
                 exit 2
               fi
-              echo "::warning::Walled today. Newest snapshot is ${newest} (${age} day(s) old). Skipping; tomorrow's run starts clean."
+              echo "::warning::Walled. Newest snapshot is ${newest} (${age} day(s) old). Skipping; the next scheduled run starts clean."
               exit 0
             fi
             echo "::warning::Attempt ${attempt} failed with exit ${status}. Retrying in $((attempt * 60))s."

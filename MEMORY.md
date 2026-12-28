@@ -68,8 +68,8 @@ _None yet._
     partway through. The first complete scheduled run is the real proof.
   - `.github/workflows/phase0-reachability.yml` is kept rather than deleted. Re-run it before
     blaming the collector for anything that looks like a network problem.
-- **Collection is automated. `.github/workflows/daily-collect.yml`, 01:00 UTC = 08:00 Asia/Bangkok,
-  plus a manual Run workflow button.** Repo: `github.com/swuttipat/ecom-price-tracker`, private.
+- **Collection is automated. `.github/workflows/daily-collect.yml`, scheduled at 01:00 and 05:37 UTC
+  (08:00 and 12:37 Asia/Bangkok), plus a manual Run workflow button.** Repo: `github.com/swuttipat/ecom-price-tracker`, private.
   It collects, rebuilds and commits `data/` back to `main` on its own.
   - **Confirmed working end to end on 2026-08-23**, run #2, 2m53s: 1,259 listings across the
     usual 16 buckets, zero nulls, rebuilt, committed as `data: daily collection 2026-08-23`
@@ -82,8 +82,8 @@ _None yet._
   - **A wall against the runner is much less serious than a wall against Max's home IP, and the
     fix is different.** GitHub hands each run a different address from Azure's pool, so the next
     scheduled run starts from a clean one. A fixed home IP instead accumulates reputation damage,
-    which is why it hit three walls in ten days. So: do not re-run a walled job, wait for
-    tomorrow.
+    which is why it hit three walls in ten days. So: never re-run a walled job by hand, wait for
+    the next scheduled run (see "Walls on the runner" below).
   - **Cutting `pages` or raising the delays does not fix a walled runner. Measured 2026-12-28,
     and it overturns the old "three walls running, cut `pages`" rule.** Across the 89 readable
     scheduled-run logs from 2026-09-30 to 2026-12-28, 47 were walled (53%), every one before a
@@ -98,6 +98,33 @@ _None yet._
   - **`run.bat dashboard` pulls before opening.** Once the runner started committing data, the
     local clone went stale on its own, and the dashboard reads local files. The full `run.bat`
     path deliberately does not pull, because after a local collection the newest data is on disk.
+- **Walls on the runner: measured 2026-12-28. A smaller sweep is not the fix, a second daily run
+  is.** Max left the decision to Claude on 28 December 2026.
+  - **Before the change, 23 Aug to 28 Dec 2026:** 127 scheduled runs, **65 walled (51%)**, 62 with
+    data, no other kind of failure. Share with data by month: Aug 67%, Sep 50%, Oct 35%, Nov 47%,
+    Dec 59%. Counting from 10 Aug, **72 of 141 days** have a snapshot.
+  - **No walled run got a single listing.** The runner makes one plain HTTP call, then one page
+    load in the fallback browser, and both are blocked. The collect step lasted 5 to 9 seconds in
+    all 28 walled runs timed, against 102 and 116 seconds in two full sweeps. A run that gets its
+    first page gets every page: all 72 snapshots are full sweeps, none cut short. So `pages` and
+    the delays never came into play on a blocked run.
+  - **Walls do not follow heavy days.** Walled 54% of the time after a run with data, 48% after a
+    walled one (Fisher p = 0.48). That fits a coin flip on the address GitHub hands out. The
+    address itself was not logged, so it is the likeliest cause, not a proven one.
+  - **What cutting 5 pages to 3 would have cost,** replayed on the 10-20 Aug payloads: 64% of
+    listings and 78% of brands kept, and 43% of the shelf reading as "gone" on the first day
+    against a normal 19%.
+  - **The change:** a second cron at 05:37 UTC, and a `check` job that skips the run when the
+    day's snapshot is already in. Same buckets and pages, so old and new snapshots compare
+    directly. Expected: about 70% of days with data, up from about half. The cost: about a third
+    of snapshots will come from the evening instead of the afternoon (`collected_at` shows which),
+    so a flash-sale price can look like a move.
+  - **This relaxes an older rule on purpose.** "Wait for tomorrow" is now "wait for the next
+    scheduled run". Still never retry inside a run, and never re-run by hand.
+  - **Compare on 2027-01-12.** Over the 14 days before it, count the days with a snapshot
+    (expect about 10) and how many of those only the second run delivered (expect 3 or 4 of about
+    7 first-run walls). If it saved 0 or 1, take the second run out. Count snapshots, never green
+    runs: since 14 Dec a walled run finishes green.
 - **The public dashboard link is `https://swuttipat.github.io/ecom-price-tracker/`, added
   2026-08-24 at Max's request.** GitHub Pages, "Deploy from branch", serving `/docs`.
   - **The repo was public when this was set up, which was a mistake** - it was meant to be

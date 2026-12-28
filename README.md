@@ -10,9 +10,16 @@ reasoning is in `MEMORY.md` and the full investigation in `notes/build-log-v1-20
 
 ## It runs itself
 
-Collection is automated. `.github/workflows/daily-collect.yml` runs every day at
-**08:00 Bangkok** (01:00 UTC), collects, rebuilds the processed tables and commits the new
-snapshot back to `main`. Nothing needs to be running on your machine.
+Collection is automated. `.github/workflows/daily-collect.yml` is scheduled twice a day, at
+**08:00 and 12:37 Bangkok** (01:00 and 05:37 UTC), although GitHub usually starts each run
+several hours late. The first run that gets through collects, rebuilds the processed tables
+and commits the new snapshot back to `main`. The other one finds the day already covered and
+stops without contacting Lazada. Nothing needs to be running on your machine.
+
+**Not every day has data.** About half of all runs meet Lazada's anti-bot wall on their first
+request, and a blocked day cannot be recovered later. Between 10 August and 28 December 2026,
+72 of 141 days have a snapshot. The second daily run was added on 28 December 2026 to close part of
+that gap.
 
 Read the result in the run summary on the Actions tab: listings, median selling price and
 promo penetration against the previous day, what moved, and a warning if the shelf shrank
@@ -62,6 +69,9 @@ py collect_lazada.py --rebuild            # re-parse today's saved payloads, no 
 ```
 
 ### If a run comes back blocked
+
+This section is about runs on your own machine. A blocked run on GitHub needs nothing from
+you: the next scheduled run starts from a different address and gets a fresh try.
 
 Lazada escalates in stages: first it walls plain HTTP, then it puts a slide-to-verify
 challenge in front of the browser too. The second stage looks like this in the output:
@@ -240,7 +250,9 @@ folder. On a CI runner the dependencies come from `requirements.txt` instead.
   return non-Thai pricing. `.github/workflows/phase0-reachability.yml` settled it: HTTP 200,
   the Thai storefront, 40 listings, no wall marker. That workflow is kept rather than deleted;
   re-run it before blaming the collector for anything that looks like a network fault.
-- **Watch the first fortnight.** The spike proves one request, not a 36-request sweep. Lazada's
-  defences are partly behavioural and rate-based, so whether a datacenter IP wears out under
-  daily use is still unknown.
+- **Does a datacenter IP wear out under daily use?** Measured 2026-12-28, and there is no sign
+  of it. Of 127 scheduled runs, 65 were walled, and none of those got a single listing first.
+  A wall was no more likely the day after a full sweep than the day after a blocked one. That
+  fits a coin flip on which address GitHub hands out, so the response was a second daily run
+  and an unchanged sweep.
 - **More platforms** — only via a paid scraping API. Everything free and local has been tried.
