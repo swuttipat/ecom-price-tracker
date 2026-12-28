@@ -72,12 +72,12 @@ jobs:
               echo "  The wall is raised against the client, not the URL, so a retry only deepens it."
               echo ""
               echo "  Do NOT re-run this job today. Each GitHub run gets a different address from"
-              echo "  Azure's pool, so tomorrow's scheduled run starts clean and will most likely"
-              echo "  just work. That is the real advantage over collecting from a fixed home IP,"
+              echo "  Azure's pool, so tomorrow's scheduled run starts clean, with roughly even"
+              echo "  odds of getting through. That is the real advantage over collecting from a fixed home IP,"
               echo "  which accumulates reputation damage run after run."
               echo ""
-              echo "  Only a wall three days running is a pattern worth acting on. Then cut 'pages'"
-              echo "  in config/targets.csv or raise the delays in config/settings.json."
+              echo "  Cutting 'pages' or raising the delays does NOT help here: every runner wall"
+              echo "  measured to 2026-12-28 hit the first request. See MEMORY.md."
               echo ""
               echo "  scripts\\run-headed.bat does NOT help here. It fixes this laptop's own access"
               echo "  by building a trusted browser profile locally. The runner is a fresh container"
@@ -85,12 +85,12 @@ jobs:
               # A one-off wall is expected (about half of days since September) and needs no
               # action, so it ends the run as a skipped day, not a failure, and sends no
               # alert mail. Fail loudly only once the newest snapshot is 3+ days old, the
-              # "three days running" pattern above.
+              # point where the staleness needs a person to know about it.
               echo "walled=true" >> "$GITHUB_OUTPUT"
               newest=$(ls data/raw/*-lazada.csv | sort | tail -1 | xargs basename | cut -c1-10)
               age=$(( ( $(date +%s) - $(date -d "$newest" +%s) ) / 86400 ))
               if [ "$age" -ge 3 ]; then
-                echo "::error::Walled again. Newest snapshot is ${newest}, ${age} days old. Time to cut 'pages' or raise the delays."
+                echo "::error::Walled again. Newest snapshot is ${newest}, ${age} days old. Fewer pages or longer delays will not fix this, see MEMORY.md."
                 exit 2
               fi
               echo "::warning::Walled today. Newest snapshot is ${newest} (${age} day(s) old). Skipping; tomorrow's run starts clean."

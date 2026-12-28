@@ -83,7 +83,16 @@ _None yet._
     fix is different.** GitHub hands each run a different address from Azure's pool, so the next
     scheduled run starts from a clean one. A fixed home IP instead accumulates reputation damage,
     which is why it hit three walls in ten days. So: do not re-run a walled job, wait for
-    tomorrow, and only treat three consecutive walls as a pattern worth cutting `pages` over.
+    tomorrow.
+  - **Cutting `pages` or raising the delays does not fix a walled runner. Measured 2026-12-28,
+    and it overturns the old "three walls running, cut `pages`" rule.** Across the 89 readable
+    scheduled-run logs from 2026-09-30 to 2026-12-28, 47 were walled (53%), every one before a
+    single listing loaded, and the browser fallback rescued none. The other 42 all completed the
+    full sweep over plain HTTP. No run was walled partway through, so pace and volume are not the
+    trigger; the runner's address probably is, though that is inferred. Three walls in a row is
+    ordinary at these odds. Expect data roughly every other day. The untested way out is
+    official access (Lazada affiliate programme or Open Platform); check first that it covers
+    competitor listings, sold counts and ranking.
     **`run-headed.bat` cannot fix a walled runner.** It builds a trusted browser profile on
     Max's laptop, against his own IP; the runner is a fresh container that inherits none of it.
   - **`run.bat dashboard` pulls before opening.** Once the runner started committing data, the
